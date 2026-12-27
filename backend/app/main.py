@@ -1,4 +1,9 @@
-from fastapi import  FastAPI
+from typing import Annotated
+from fastapi import FastAPI, Depends, HTTPException
+from sqlalchemy.orm import Session
+from sqlalchemy import text
+from sqlalchemy.exc import SQLAlchemyError
+from app.core.dependencies import get_db
 from app.core.config import settings
 
 app = FastAPI(
@@ -8,6 +13,26 @@ app = FastAPI(
 )
 
 
+DBSession = Annotated[Session, Depends(get_db)]
+
+
 @app.get("/health")
 def health_check():
     return {"status": "healthy"}
+
+
+@app.get("/health/db")
+def database_health_check(db: DBSession):
+    try:
+        db.execute(text('SELECT 1'))
+    except SQLAlchemyError:
+        raise HTTPException(status_code=503,detail="Database unavailable") from None
+    else:
+        return {
+            "status": "healthy",
+            "database": "connected"
+            }
+
+
+
+
